@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>消える2択アンケート掲示板</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #1b6b45;
+      --primary-light: #e8f5ee;
+      --yes: #1b6b45;
+      --no: #c84b31;
+      --bg: #f5f7f6;
+      --card: #ffffff;
+      --border: #dce3df;
+      --text: #1f2924;
+      --muted: #627068;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--primary);
+    }
+    header h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      color: var(--primary);
+    }
+    .ver {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .hidden { display: none !important; }
+    label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      background: #fff;
+    }
+    .field { margin-bottom: 16px; }
+    .q-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .q-num {
+      font-size: 0.85rem;
+      color: var(--muted);
+      width: 24px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .btn {
+      display: inline-block;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-sub { background: var(--primary-light); color: var(--primary); }
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+    .btn-del {
+      background: #f2f2f2;
+      color: #666;
+      padding: 8px 11px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 4px 0 14px;
+    }
+    .notice {
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+    }
+    /* QR・URL共有 */
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      margin: 16px 0;
+    }
+    .url-box {
+      word-break: break-all;
+      background: #f8faf9;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-row .btn { flex: 1; }
+    /* 回答ボタン */
+    .vote-item {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .vote-item:last-child { border-bottom: none; }
+    .vote-q {
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .choice-group {
+      display: flex;
+      gap: 10px;
+    }
+    .choice-btn {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .choice-btn.active-yes {
+      border-color: var(--yes);
+      background: var(--yes);
+      color: #fff;
+    }
+    .choice-btn.active-no {
+      border-color: var(--no);
+      background: var(--no);
+      color: #fff;
+    }
+    /* 集計バー */
+    .res-item {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .res-item:last-child { border-bottom: none; }
+    .res-counts {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin: 6px 0;
+      font-weight: 700;
+    }
+    .c-yes { color: var(--yes); }
+    .c-no { color: var(--no); }
+    .bar-track {
+      display: flex;
+      height: 14px;
+      background: #e6ebe8;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-yes { background: var(--yes); transition: width 0.3s; }
+    .bar-no { background: var(--no); transition: width 0.3s; }
+    .center { text-align: center; }
+    .status-msg {
+      text-align: center;
+      padding: 32px 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>消える2択アンケート掲示板</h1>
+      <span class="ver">v1.0</span>
+    </header>
+
+    <!-- ローディング -->
+    <div id="view-loading" class="card status-msg hidden">読み込み中...</div>
+
+    <!-- 1. 作成画面 -->
+    <section id="view-create" class="card hidden">
+      <div class="notice">
+        ログイン不要・保存期間を過ぎると夜中12時に自動消去されます。個人情報や機密事項は書かないでください。
+      </div>
+      <div class="field">
+        <label for="input-title">掲示板名</label>
+        <input type="text" id="input-title" maxlength="60" placeholder="例：〇〇研修アンケート / 朝礼KY確認">
+      </div>
+      <div class="field">
+        <label for="input-days">保存期間（最終日の24時に消去）</label>
+        <select id="input-days"></select>
+      </div>
+      <div class="field">
+        <label>アンケート項目（はい・いいえの2択 / 最大10項目）</label>
+        <div id="question-list"></div>
+        <button type="button" id="btn-add-q" class="btn btn-sub" style="margin-top:4px;">＋ 項目を追加</button>
+      </div>
+      <button type="button" id="btn-create" class="btn btn-primary">URL・QRコードを発行する</button>
+    </section>
+
+    <!-- 2. 発行完了画面 -->
+    <section id="view-created" class="card hidden">
+      <h2 style="margin-top:0; font-size:1.1rem;">掲示板を作成しました</h2>
+      <p class="meta" id="created-expire-text"></p>
+      <div id="qrcode"></div>
+      <div class="url-box" id="created-url"></div>
+      <div class="btn-row">
+        <button type="button" id="btn-copy-url" class="btn btn-sub">URLをコピー</button>
+        <a id="link-open-board" class="btn btn-primary" href="#">掲示板を開く</a>
+      </div>
+      <p class="meta center" style="margin-top:14px;">
+        <a href="./" style="color:var(--muted);">別の掲示板を新しく作る</a>
+      </p>
+    </section>
+
+    <!-- 3. 回答画面 -->
+    <section id="view-vote" class="card hidden">
+      <h2 id="vote-title" style="margin:0; font-size:1.15rem;"></h2>
+      <p class="meta" id="vote-meta"></p>
+      <div id="owner-shortcut" class="notice hidden">
+        この端末で作成した掲示板です。
+        <button type="button" id="btn-owner-view" class="btn btn-sub" style="padding:4px 10px; font-size:0.82rem; margin-left:6px;">回答せず結果を見る</button>
+      </div>
+      <div id="vote-questions"></div>
+      <button type="button" id="btn-submit-vote" class="btn btn-primary" style="margin-top:14px;">回答を送信する（1端末1回）</button>
+    </section>
+
+    <!-- 4. 集計結果画面 -->
+    <section id="view-result" class="card hidden">
+      <h2 id="result-title" style="margin:0; font-size:1.15rem;"></h2>
+      <p class="meta" id="result-meta"></p>
+      <div id="result-list"></div>
+      <div class="btn-row" style="margin-top:16px;">
+        <button type="button" id="btn-refresh" class="btn btn-sub">最新に更新</button>
+        <button type="button" id="btn-share-result" class="btn btn-outline">URLをコピー</button>
+      </div>
+      <p class="meta center" style="margin-top:14px;">
+        <a href="./" style="color:var(--muted);">新しく掲示板を作る</a>
+      </p>
+    </section>
+
+    <!-- 5. 期限切れ・エラー画面 -->
+    <section id="view-expired" class="card center hidden">
+      <p id="expired-msg" style="font-weight:700; margin:16px 0;"></p>
+      <a href="./" class="btn btn-primary">新しい掲示板を作成する</a>
+    </section>
+  </div>
+
+  <script>
+    // ★ここにデプロイしたGASのウェブアプリURLを貼り付けてください
+    const GAS_URL = 'https://script.google.com/macros/s/XXXXXXXXXXXX/exec';
+
+    const params = new URLSearchParams(location.search);
+    const boardId = params.get('id');
+    let currentBoard = null;
+    let selectedAnswers = [];
+
+    // 画面切替ヘルパー
+    function showView(viewId) {
+      ['view-loading', 'view-create', 'view-created', 'view-vote', 'view-result', 'view-expired']
+        .forEach(id => document.getElementById(id).classList.toggle('hidden', id !== viewId));
+    }
+
+    function formatExpireDate(ms) {
+      const d = new Date(ms);
+      const y = d.getFullYear();
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      return `${y}/${m}/${day} 24:00（夜中12時）に自動消去`;
+    }
+
+    function checkGasUrl() {
+      if (!GAS_URL || GAS_URL.includes('XXXXXXXXXXXX')) {
+        alert('HTML内の GAS_URL に、デプロイしたGASのURLを設定してください。');
+        return false;
+      }
+      return true;
+    }
+
+    // --- 作成画面の初期化 ---
+    function initCreateView() {
+      const select = document.getElementById('input-days');
+      const now = new Date();
+      for (let d = 1; d <= 7; d++) {
+        const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (d - 1));
+        const opt = document.createElement('option');
+        opt.value = String(d);
+        opt.textContent = `${d}日間（${target.getMonth() + 1}/${target.getDate()} の24:00まで）`;
+        if (d === 3) opt.selected = true;
+        select.appendChild(opt);
+      }
+
+      // 初期状態で入力欄を3つ用意
+      for (let i = 0; i < 3; i++) addQuestionInput();
+
+      document.getElementById('btn-add-q').addEventListener('click', () => addQuestionInput());
+      document.getElementById('btn-create').addEventListener('click', submitCreate);
+      showView('view-create');
+    }
+
+    function addQuestionInput() {
+      const list = document.getElementById('question-list');
+      if (list.children.length >= 10) return;
+
+      const row = document.createElement('div');
+      row.className = 'q-row';
+
+      const num = document.createElement('span');
+      num.className = 'q-num';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 100;
+      input.placeholder = '質問を入力（例：KYチェックはしたか？）';
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-del';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', () => {
+        if (list.children.length > 1) {
+          row.remove();
+          renumberQuestions();
+        }
+      });
+
+      row.append(num, input, delBtn);
+      list.appendChild(row);
+      renumberQuestions();
+    }
+
+    function renumberQuestions() {
+      const rows = document.querySelectorAll('#question-list .q-row');
+      rows.forEach((row, idx) => {
+        row.querySelector('.q-num').textContent = `${idx + 1}.`;
+      });
+      document.getElementById('btn-add-q').disabled = rows.length >= 10;
+    }
+
+    async function submitCreate() {
+      if (!checkGasUrl()) return;
+      const title = document.getElementById('input-title').value.trim();
+      const days = Number(document.getElementById('input-days').value);
+      const questions = Array.from(document.querySelectorAll('#question-list input'))
+        .map(el => el.value.trim())
+        .filter(v => v.length > 0);
+
+      if (!title) return alert('掲示板名を入力してください。');
+      if (questions.length === 0) return alert('質問を1つ以上入力してください。');
+
+      const btn = document.getElementById('btn-create');
+      btn.disabled = true;
+      btn.textContent = '発行中...';
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'create', title, days, questions })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          alert(data.error || '作成に失敗しました。');
+          return;
+        }
+
+        // 作成者フラグを記録
+        localStorage.setItem('owner_' + data.id, '1');
+
+        const shareUrl = `${location.origin}${location.pathname}?id=${encodeURIComponent(data.id)}`;
+        document.getElementById('created-url').textContent = shareUrl;
+        document.getElementById('created-expire-text').textContent = formatExpireDate(data.expiresAt);
+        document.getElementById('link-open-board').href = shareUrl;
+
+        const qrEl = document.getElementById('qrcode');
+        qrEl.innerHTML = '';
+        new QRCode(qrEl, { text: shareUrl, width: 180, height: 180 });
+
+        document.getElementById('btn-copy-url').onclick = () => copyText(shareUrl);
+        showView('view-created');
+      } catch (e) {
+        alert('通信エラーが発生しました。ネットワーク接続を確認してください。');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'URL・QRコードを発行する';
+      }
+    }
+
+    // --- 既存掲示板の読み込み ---
+    async function loadBoard(forceResult = false) {
+      if (!checkGasUrl()) return;
+      showView('view-loading');
+      try {
+        const res = await fetch(`${GAS_URL}?action=get&id=${encodeURIComponent(boardId)}`);
+        const data = await res.json();
+        if (!data.ok) {
+          document.getElementById('expired-msg').textContent = data.error || '掲示板が見つかりません。';
+          showView('view-expired');
+          return;
+        }
+        currentBoard = data.board;
+        const alreadyVoted = localStorage.getItem('voted_' + boardId) === '1';
+
+        if (alreadyVoted || forceResult) {
+          renderResult(currentBoard);
+        } else {
+          renderVote(currentBoard);
+        }
+      } catch (e) {
+        document.getElementById('expired-msg').textContent = '通信エラーが発生しました。再読み込みしてください。';
+        showView('view-expired');
+      }
+    }
+
+    function renderVote(board) {
+      document.getElementById('vote-title').textContent = board.title;
+      document.getElementById('vote-meta').textContent = formatExpireDate(board.expiresAt);
+
+      const isOwner = localStorage.getItem('owner_' + board.id) === '1';
+      const shortcut = document.getElementById('owner-shortcut');
+      shortcut.classList.toggle('hidden', !isOwner);
+      document.getElementById('btn-owner-view').onclick = () => renderResult(board);
+
+      selectedAnswers = new Array(board.questions.length).fill(null);
+      const container = document.getElementById('vote-questions');
+      container.innerHTML = '';
+
+      board.questions.forEach((q, idx) => {
+        const item = document.createElement('div');
+        item.className = 'vote-item';
+
+        const qText = document.createElement('div');
+        qText.className = 'vote-q';
+        qText.textContent = `Q${idx + 1}. ${q.text}`;
+
+        const group = document.createElement('div');
+        group.className = 'choice-group';
+
+        const btnYes = document.createElement('button');
+        btnYes.type = 'button';
+        btnYes.className = 'choice-btn';
+        btnYes.textContent = 'はい';
+
+        const btnNo = document.createElement('button');
+        btnNo.type = 'button';
+        btnNo.className = 'choice-btn';
+        btnNo.textContent = 'いいえ';
+
+        btnYes.addEventListener('click', () => {
+          selectedAnswers[idx] = 'yes';
+          btnYes.classList.add('active-yes');
+          btnNo.classList.remove('active-no');
+        });
+        btnNo.addEventListener('click', () => {
+          selectedAnswers[idx] = 'no';
+          btnNo.classList.add('active-no');
+          btnYes.classList.remove('active-yes');
+        });
+
+        group.append(btnYes, btnNo);
+        item.append(qText, group);
+        container.appendChild(item);
+      });
+
+      document.getElementById('btn-submit-vote').onclick = submitVote;
+      showView('view-vote');
+    }
+
+    async function submitVote() {
+      if (selectedAnswers.includes(null)) {
+        return alert('すべての項目で「はい」または「いいえ」を選択してください。');
+      }
+
+      const btn = document.getElementById('btn-submit-vote');
+      btn.disabled = true;
+      btn.textContent = '送信中...';
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'vote', id: boardId, answers: selectedAnswers })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.expired) {
+            document.getElementById('expired-msg').textContent = data.error;
+            showView('view-expired');
+          } else {
+            alert(data.error || '送信に失敗しました。');
+          }
+          return;
+        }
+        // 回答済みフラグを記録して結果画面へ
+        localStorage.setItem('voted_' + boardId, '1');
+        currentBoard = data.board;
+        renderResult(currentBoard);
+      } catch (e) {
+        alert('通信エラーが発生しました。もう一度お試しください。');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '回答を送信する（1端末1回）';
+      }
+    }
+
+    function renderResult(board) {
+      document.getElementById('result-title').textContent = board.title;
+      document.getElementById('result-meta').textContent =
+        `回答数：${board.totalVotes}件 ／ ${formatExpireDate(board.expiresAt)}`;
+
+      const list = document.getElementById('result-list');
+      list.innerHTML = '';
+
+      board.questions.forEach((q, idx) => {
+        const total = q.yes + q.no;
+        const yesPct = total === 0 ? 0 : Math.round((q.yes / total) * 100);
+        const noPct = total === 0 ? 0 : 100 - yesPct;
+
+        const item = document.createElement('div');
+        item.className = 'res-item';
+
+        const qText = document.createElement('div');
+        qText.className = 'vote-q';
+        qText.textContent = `Q${idx + 1}. ${q.text}`;
+
+        const counts = document.createElement('div');
+        counts.className = 'res-counts';
+
+        const sYes = document.createElement('span');
+        sYes.className = 'c-yes';
+        sYes.textContent = `はい：${q.yes}件（${yesPct}%）`;
+
+        const sNo = document.createElement('span');
+        sNo.className = 'c-no';
+        sNo.textContent = `いいえ：${q.no}件（${noPct}%）`;
+
+        counts.append(sYes, sNo);
+
+        const track = document.createElement('div');
+        track.className = 'bar-track';
+
+        const bYes = document.createElement('div');
+        bYes.className = 'bar-yes';
+        bYes.style.width = `${yesPct}%`;
+
+        const bNo = document.createElement('div');
+        bNo.className = 'bar-no';
+        bNo.style.width = `${noPct}%`;
+
+        track.append(bYes, bNo);
+        item.append(qText, counts, track);
+        list.appendChild(item);
+      });
+
+      document.getElementById('btn-refresh').onclick = () => loadBoard(true);
+      document.getElementById('btn-share-result').onclick = () => copyText(location.href);
+      showView('view-result');
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        alert('URLをコピーしました。');
+      } catch (e) {
+        prompt('こちらのURLをコピーしてください：', text);
+      }
+    }
+
+    // 起動処理
+    if (boardId) {
+      loadBoard(false);
+    } else {
+      initCreateView();
+    }
+  </script>
+</body>
+</html>
